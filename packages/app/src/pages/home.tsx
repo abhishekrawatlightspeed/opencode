@@ -12,9 +12,11 @@ import { ButtonV2 } from "@opencode-ai/ui/v2/button-v2"
 import { Icon as IconV2 } from "@opencode-ai/ui/v2/icon"
 import { IconButtonV2 } from "@opencode-ai/ui/v2/icon-button-v2"
 import { MenuV2 } from "@opencode-ai/ui/v2/menu-v2"
+import { TooltipV2 } from "@opencode-ai/ui/v2/tooltip-v2"
 import { getProjectAvatarVariant, useLayout, type LocalProject } from "@/context/layout"
 import { useNavigate } from "@solidjs/router"
 import { base64Encode } from "@opencode-ai/core/util/encode"
+import { getFilename } from "@opencode-ai/core/util/path"
 import { Icon } from "@opencode-ai/ui/icon"
 import { usePlatform } from "@/context/platform"
 import { DateTime } from "luxon"
@@ -55,6 +57,11 @@ const HOME_ROW_BASE = `${HOME_ROW_LAYOUT} border-0`
 const HOME_ROW = `${HOME_ROW_BASE} [font-weight:530] text-v2-text-text-muted hover:bg-v2-overlay-simple-overlay-hover focus-visible:bg-v2-overlay-simple-overlay-hover`
 const HOME_PROJECT_NAV_LABEL = "min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
 const HOME_PROJECT_NAV_ROW = `${HOME_ROW_LAYOUT} h-7 gap-2 px-1.5 [font-weight:440] text-v2-text-text-muted hover:bg-v2-background-bg-layer-01 hover:text-v2-text-text-base hover:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-muted)] data-[selected]:bg-v2-background-bg-layer-03 data-[selected]:text-v2-text-text-base data-[selected]:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-muted)] data-[selected]:hover:bg-v2-background-bg-layer-03 focus-visible:bg-v2-background-bg-layer-01 focus-visible:text-v2-text-text-base focus-visible:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-muted)]`
+const HOME_PROJECT_ROW = `${HOME_ROW_LAYOUT} relative min-h-11 gap-2.5 px-2 py-1.5 [font-weight:440] text-v2-text-text-muted hover:bg-v2-background-bg-layer-01 hover:text-v2-text-text-base hover:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-muted)] data-[selected]:bg-v2-background-bg-layer-01 data-[selected]:text-v2-text-text-base data-[selected]:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-base)] data-[selected]:hover:bg-v2-background-bg-layer-01 focus-visible:bg-v2-background-bg-layer-01 focus-visible:text-v2-text-text-base focus-visible:[box-shadow:inset_0_0_0_0.5px_var(--v2-border-border-focus)]`
+const HOME_PROJECT_ROW_TITLE =
+  "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-4 text-v2-text-text-base [font-weight:530]"
+const HOME_PROJECT_ROW_META =
+  "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-4 text-v2-text-text-faint [font-weight:440]"
 const HOME_SECTION_LABEL = "text-v2-text-text-muted [font-weight:440]"
 
 type HomeSessionRecord = {
@@ -338,8 +345,8 @@ function HomeDesign() {
   }
 
   return (
-    <div class="rounded-[10px] shadow-[var(--v2-elevation-raised)] m-2 min-h-0 lg:overflow-hidden bg-v2-background-bg-base self-stretch flex-1">
-      <div class="mx-auto grid w-full h-full max-w-[1080px] gap-8 px-6 pb-16 lg:grid-cols-[280px_minmax(0,720px)]">
+    <div class="min-h-0 self-stretch flex-1 overflow-hidden bg-v2-background-bg-base">
+      <div class="flex h-full min-w-0 flex-col lg:flex-row">
         <HomeProjectColumn
           projects={projects()}
           selected={state.selection}
@@ -365,69 +372,71 @@ function HomeDesign() {
         />
 
         <section
-          class="min-h-0 min-w-0 flex-1 flex flex-col pt-12"
+          class="min-h-0 min-w-0 flex-1 flex flex-col px-6 pb-10 pt-12 lg:px-8"
           aria-label={language.t("sidebar.project.recentSessions")}
         >
-          <HomeSessionSearch
-            value={state.search}
-            placeholder={language.t("home.sessions.search.placeholder")}
-            open={searchOpen()}
-            loading={sessionLoad.isLoading}
-            results={searchResults()}
-            server={state.selection.server}
-            activeServer={state.selection.server === server.key}
-            noResultsLabel={language.t("home.sessions.search.noResults", { query: search() })}
-            bindFocus={(focus) => {
-              focusSessionSearch = focus
-            }}
-            onInput={(value) => setState("search", value)}
-            onFocus={() => setState("searchFocused", true)}
-            onClose={closeSearch}
-            onSelect={selectSearchSession}
-          />
-          <ScrollView class="mt-3 min-h-0 flex-1">
-            <div class="pt-3 flex flex-col gap-6">
-              <Show
-                when={!sessionLoad.isLoading}
-                fallback={<HomeSessionSkeleton label={language.t("common.loading")} />}
-              >
+          <div class="mx-auto flex h-full w-full max-w-[760px] min-w-0 flex-col">
+            <HomeSessionSearch
+              value={state.search}
+              placeholder={language.t("home.sessions.search.placeholder")}
+              open={searchOpen()}
+              loading={sessionLoad.isLoading}
+              results={searchResults()}
+              server={state.selection.server}
+              activeServer={state.selection.server === server.key}
+              noResultsLabel={language.t("home.sessions.search.noResults", { query: search() })}
+              bindFocus={(focus) => {
+                focusSessionSearch = focus
+              }}
+              onInput={(value) => setState("search", value)}
+              onFocus={() => setState("searchFocused", true)}
+              onClose={closeSearch}
+              onSelect={selectSearchSession}
+            />
+            <ScrollView class="mt-3 min-h-0 flex-1">
+              <div class="pt-3 flex flex-col gap-6">
                 <Show
-                  when={groups().length > 0}
-                  fallback={
-                    <div class="flex min-w-0 flex-col gap-4">
-                      <HomeSessionGroupHeader
-                        title={language.t("home.sessions.empty")}
-                        onNewSession={newSessionProject() ? openNewSession : undefined}
-                      />
-                    </div>
-                  }
+                  when={!sessionLoad.isLoading}
+                  fallback={<HomeSessionSkeleton label={language.t("common.loading")} />}
                 >
-                  <For each={groups()}>
-                    {(group, index) => (
+                  <Show
+                    when={groups().length > 0}
+                    fallback={
                       <div class="flex min-w-0 flex-col gap-4">
                         <HomeSessionGroupHeader
-                          title={group.title}
-                          onNewSession={index() === 0 && newSessionProject() ? openNewSession : undefined}
+                          title={language.t("home.sessions.empty")}
+                          onNewSession={newSessionProject() ? openNewSession : undefined}
                         />
-                        <div class="flex min-w-0 flex-col gap-px">
-                          <For each={group.sessions}>
-                            {(record) => (
-                              <HomeSessionRow
-                                record={record}
-                                server={state.selection.server}
-                                activeServer={state.selection.server === server.key}
-                                openSession={openSession}
-                              />
-                            )}
-                          </For>
-                        </div>
                       </div>
-                    )}
-                  </For>
+                    }
+                  >
+                    <For each={groups()}>
+                      {(group, index) => (
+                        <div class="flex min-w-0 flex-col gap-4">
+                          <HomeSessionGroupHeader
+                            title={group.title}
+                            onNewSession={index() === 0 && newSessionProject() ? openNewSession : undefined}
+                          />
+                          <div class="flex min-w-0 flex-col gap-px">
+                            <For each={group.sessions}>
+                              {(record) => (
+                                <HomeSessionRow
+                                  record={record}
+                                  server={state.selection.server}
+                                  activeServer={state.selection.server === server.key}
+                                  openSession={openSession}
+                                />
+                              )}
+                            </For>
+                          </div>
+                        </div>
+                      )}
+                    </For>
+                  </Show>
                 </Show>
-              </Show>
-            </div>
-          </ScrollView>
+              </div>
+            </ScrollView>
+          </div>
         </section>
       </div>
     </div>
@@ -453,53 +462,62 @@ function HomeProjectColumn(props: {
   const dialog = useDialog()
   const controller = useServerManagementController({ navigateOnAdd: false })
   return (
-    <aside class="flex min-w-0 flex-col lg:pt-[52px] mt-14 gap-4" aria-label={props.language.t("home.projects")}>
-      <div class="flex h-7 min-w-0 items-center justify-between pl-1.5">
+    <aside
+      class="flex h-full max-h-[48vh] min-w-0 shrink-0 flex-col gap-4 border-b border-v2-border-border-muted bg-v2-background-bg-deep px-3 pb-4 pt-3 lg:max-h-none lg:w-[292px] lg:border-b-0 lg:border-r"
+      aria-label={props.language.t("home.projects")}
+    >
+      <div class="flex min-h-8 min-w-0 items-center justify-between gap-2 pl-1.5">
         <div class={HOME_SECTION_LABEL}>{props.language.t("home.projects")}</div>
         <Show when={global.servers.list().length === 1}>
-          <IconButtonV2
-            data-action="home-add-project"
-            variant="ghost-muted"
-            size="large"
-            class="titlebar-icon [&_[data-slot=icon-svg]]:text-v2-icon-icon-muted"
-            icon={<IconV2 name="folder-add-left" />}
-            onClick={() => props.chooseProject(global.servers.list()[0]!)}
-            aria-label={props.language.t("home.project.add")}
-          />
+          <TooltipV2 value={props.language.t("home.project.add")} placement="bottom">
+            <IconButtonV2
+              data-action="home-add-project"
+              variant="ghost-muted"
+              size="large"
+              class="shrink-0"
+              icon={<IconV2 name="folder-add-left" />}
+              onClick={() => props.chooseProject(global.servers.list()[0]!)}
+              aria-label={props.language.t("home.project.add")}
+            />
+          </TooltipV2>
         </Show>
       </div>
-      <Show
-        when={global.servers.list().length > 1}
-        fallback={<HomeProjectList {...props} server={global.servers.list()[0]!} />}
-      >
-        <For each={global.servers.list()}>
-          {(item) => {
-            const key = ServerConnection.key(item)
-            const healthy = () => !!global.servers.health[key]?.healthy
-            const serverCtx = global.createServerCtx(item)
-            return (
-              <div class="flex max-h-[min(572px,calc(100vh_-_300px))] min-w-0 flex-col gap-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <HomeServerRow
-                  server={item}
-                  selected={props.selected.server === key && !props.selected.directory}
-                  healthy={healthy()}
-                  health={global.servers.health[key]}
-                  controller={controller}
-                  focusServer={props.focusServer}
-                  chooseProject={props.chooseProject}
-                  openEdit={(server) => dialog.show(() => <DialogServerV2 mode="edit" server={server} />)}
-                  language={props.language}
-                />
-                <Show when={healthy()}>
-                  <div class="mx-3 h-px bg-v2-border-border-base" />
-                  <HomeProjectList {...props} server={item} projects={serverCtx.projects.list()} />
-                </Show>
-              </div>
-            )
-          }}
-        </For>
-      </Show>
-      <div class="mt-4 flex min-w-0 flex-col gap-1">
+      <div class="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Show
+          when={global.servers.list().length > 1}
+          fallback={<HomeProjectList {...props} server={global.servers.list()[0]!} />}
+        >
+          <div class="flex min-w-0 flex-col gap-3">
+            <For each={global.servers.list()}>
+              {(item) => {
+                const key = ServerConnection.key(item)
+                const healthy = () => !!global.servers.health[key]?.healthy
+                const serverCtx = global.createServerCtx(item)
+                return (
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <HomeServerRow
+                      server={item}
+                      selected={props.selected.server === key && !props.selected.directory}
+                      healthy={healthy()}
+                      health={global.servers.health[key]}
+                      controller={controller}
+                      focusServer={props.focusServer}
+                      chooseProject={props.chooseProject}
+                      openEdit={(server) => dialog.show(() => <DialogServerV2 mode="edit" server={server} />)}
+                      language={props.language}
+                    />
+                    <Show when={healthy()}>
+                      <div class="mx-3 h-px bg-v2-border-border-base" />
+                      <HomeProjectList {...props} server={item} projects={serverCtx.projects.list()} />
+                    </Show>
+                  </div>
+                )
+              }}
+            </For>
+          </div>
+        </Show>
+      </div>
+      <div class="mt-auto flex min-w-0 flex-col gap-1 border-t border-v2-border-border-muted pt-3">
         <button
           type="button"
           class={`${HOME_PROJECT_NAV_ROW} text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted`}
@@ -590,29 +608,48 @@ function HomeProjectList(props: {
   closeProject: (server: ServerConnection.Any, directory: string) => void
   clearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
   unseenCount: (server: ServerConnection.Any, project: LocalProject) => number
+  chooseProject: (server: ServerConnection.Any) => void
   language: ReturnType<typeof useLanguage>
 }) {
   return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <For each={props.projects}>
-        {(project) => (
-          <HomeProjectRow
-            project={project}
-            server={props.server}
-            selected={
-              props.selected.server === ServerConnection.key(props.server) &&
-              props.selected.directory === project.worktree
-            }
-            unseenCount={props.unseenCount(props.server, project)}
-            selectProject={props.selectProject}
-            openNewSession={props.openNewSession}
-            editProject={props.editProject}
-            closeProject={props.closeProject}
-            clearNotifications={props.clearNotifications}
-            language={props.language}
-          />
-        )}
-      </For>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <Show
+        when={props.projects.length > 0}
+        fallback={
+          <button
+            type="button"
+            class={`${HOME_PROJECT_ROW} min-h-10`}
+            onClick={() => props.chooseProject(props.server)}
+          >
+            <span class="relative flex size-6 shrink-0 items-center justify-center rounded-md bg-v2-background-bg-layer-02 text-v2-icon-icon-muted shadow-[inset_0_0_0_0.5px_var(--v2-border-border-muted)]">
+              <Icon name="folder" size="small" />
+            </span>
+            <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] text-v2-text-text-base [font-weight:530]">
+              {props.language.t("command.project.open")}
+            </span>
+          </button>
+        }
+      >
+        <For each={props.projects}>
+          {(project) => (
+            <HomeProjectRow
+              project={project}
+              server={props.server}
+              selected={
+                props.selected.server === ServerConnection.key(props.server) &&
+                props.selected.directory === project.worktree
+              }
+              unseenCount={props.unseenCount(props.server, project)}
+              selectProject={props.selectProject}
+              openNewSession={props.openNewSession}
+              editProject={props.editProject}
+              closeProject={props.closeProject}
+              clearNotifications={props.clearNotifications}
+              language={props.language}
+            />
+          )}
+        </For>
+      </Show>
     </div>
   )
 }
@@ -630,18 +667,28 @@ function HomeProjectRow(props: {
   language: ReturnType<typeof useLanguage>
 }) {
   const [state, setState] = createStore({ menuOpen: false })
+  const projectPath = createMemo(() => getFilename(props.project.worktree))
   return (
-    <div class="group/project relative flex h-7 min-w-0 items-center rounded-[6px]">
+    <div class="group/project relative flex min-h-11 min-w-0 items-center rounded-[6px]">
       <button
         type="button"
         data-component="home-project-row"
-        class={`${HOME_PROJECT_NAV_ROW} pr-16`}
+        class={`${HOME_PROJECT_ROW} pr-16`}
         data-selected={props.selected ? "" : undefined}
         aria-current={props.selected ? "page" : undefined}
         onClick={() => props.selectProject(props.server, props.project.worktree)}
       >
-        <HomeProjectAvatar project={props.project} />
-        <span class={HOME_PROJECT_NAV_LABEL}>{displayName(props.project)}</span>
+        <Show when={props.selected}>
+          <span
+            aria-hidden="true"
+            class="absolute left-0 top-1/2 h-6 w-0.5 -translate-y-1/2 rounded-full bg-v2-text-text-base"
+          />
+        </Show>
+        <HomeProjectAvatar project={props.project} unread={props.unseenCount > 0} />
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class={HOME_PROJECT_ROW_TITLE}>{displayName(props.project)}</span>
+          <span class={HOME_PROJECT_ROW_META}>{projectPath()}</span>
+        </span>
       </button>
       <div
         class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/project:opacity-100 focus-within:opacity-100 data-[menu=true]:opacity-100"
@@ -696,14 +743,18 @@ function HomeProjectRow(props: {
   )
 }
 
-function HomeProjectAvatar(props: { project: LocalProject }) {
+function HomeProjectAvatar(props: { project: LocalProject; unread: boolean }) {
   const name = createMemo(() => displayName(props.project))
   return (
-    <ProjectAvatar
-      fallback={name()}
-      src={getProjectAvatarSource(props.project.id, props.project.icon)}
-      variant={getProjectAvatarVariant(props.project.icon?.color)}
-    />
+    <div class="relative flex size-6 shrink-0 items-center justify-center rounded-md bg-v2-background-bg-layer-02 text-v2-icon-icon-muted shadow-[inset_0_0_0_0.5px_var(--v2-border-border-muted)]">
+      <Icon name="folder" size="small" aria-label={name()} />
+      <Show when={props.unread}>
+        <span
+          aria-hidden="true"
+          class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-v2-background-bg-accent"
+        />
+      </Show>
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@ import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createSimpleContext } from "../context/helper"
 import oc2ThemeJson from "./themes/oc-2.json"
+import codexThemeJson from "./themes/codex.json"
 import { resolveThemeVariant, themeToCss } from "./resolve"
 import { resolveThemeVariantV2, themeV2ToCss } from "./v2/resolve"
 import type { DesktopTheme } from "./types"
@@ -52,6 +53,7 @@ const names: Record<string, string> = {
   catppuccin: "Catppuccin",
   "catppuccin-frappe": "Catppuccin Frappe",
   "catppuccin-macchiato": "Catppuccin Macchiato",
+  codex: "Codex",
   cobalt2: "Cobalt2",
   cursor: "Cursor",
   dracula: "Dracula",
@@ -83,6 +85,7 @@ const names: Record<string, string> = {
   zenburn: "Zenburn",
 }
 const oc2Theme = oc2ThemeJson as DesktopTheme
+const codexTheme = codexThemeJson as DesktopTheme
 
 function normalize(id: string | null | undefined) {
   return id === "oc-1" ? "oc-2" : id
@@ -179,6 +182,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
     const [store, setStore] = createStore({
       themes: {
         "oc-2": oc2Theme,
+        codex: codexTheme,
       } as Record<string, DesktopTheme>,
       themeId,
       colorScheme,
@@ -264,6 +268,9 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
       if (rawTheme && rawTheme !== savedTheme) {
         write(STORAGE_KEYS.THEME_ID, savedTheme)
         clear()
+      }
+      if (!rawTheme && props.defaultTheme) {
+        write(STORAGE_KEYS.THEME_ID, savedTheme)
       }
       if (savedTheme !== store.themeId) setStore("themeId", savedTheme)
       if (savedScheme !== store.colorScheme) setStore("colorScheme", savedScheme)

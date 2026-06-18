@@ -1618,7 +1618,7 @@ export default function Page() {
           <div
             classList={{
               "flex-1 min-h-0 flex flex-col bg-background-stronger": true,
-              "rounded-[10px] overflow-hidden": settings.general.newLayoutDesigns(),
+              "overflow-hidden rounded-lg border border-v2-border-border-muted": settings.general.newLayoutDesigns(),
               "shadow-[var(--v2-elevation-raised)]": settings.general.newLayoutDesigns() && !!params.id,
             }}
           >

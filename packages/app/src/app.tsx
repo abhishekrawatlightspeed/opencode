@@ -208,9 +208,9 @@ function BodyDesignClass() {
 
 // Server-agnostic providers shared across every route. These live in the shared
 // shell (router root) so they stay mounted regardless of the active server/route.
-function SharedProviders(props: ParentProps) {
+function SharedProviders(props: ParentProps<{ defaultNewLayoutDesigns?: boolean }>) {
   return (
-    <SettingsProvider>
+    <SettingsProvider defaultNewLayoutDesigns={props.defaultNewLayoutDesigns}>
       <BodyDesignClass />
       <CommandProvider>
         <HighlightsProvider>{props.children}</HighlightsProvider>
@@ -260,11 +260,12 @@ function DraftProviders(props: ParentProps) {
   )
 }
 
-export function AppBaseProviders(props: ParentProps<{ locale?: Locale }>) {
+export function AppBaseProviders(props: ParentProps<{ locale?: Locale; defaultTheme?: string }>) {
   return (
     <MetaProvider>
       <Font />
       <ThemeProvider
+        defaultTheme={props.defaultTheme}
         onThemeApplied={(_, mode) => {
           void window.api?.setTitlebar?.({ mode })
         }}
@@ -417,6 +418,7 @@ export function AppInterface(props: {
   servers?: Array<ServerConnection.Any>
   router?: Component<BaseRouterProps>
   disableHealthCheck?: boolean
+  defaultNewLayoutDesigns?: boolean
 }) {
   // The shared shell holds only server-agnostic providers (QueryClient + Settings/
   // Command/Highlights) and stays mounted across every route. The server-scoped
@@ -425,7 +427,7 @@ export function AppInterface(props: {
   // /new-session). appChildren is server-agnostic, so it renders here once.
   const ServerShell = (shellProps: ParentProps) => (
     <QueryProvider>
-      <SharedProviders>
+      <SharedProviders defaultNewLayoutDesigns={props.defaultNewLayoutDesigns}>
         {props.children}
         {shellProps.children}
       </SharedProviders>

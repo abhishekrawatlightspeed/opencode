@@ -1,0 +1,17 @@
+:root[data-theme="codex"] body {
+  background: var(--v2-background-bg-deep);
+}
+
+:root[data-theme="codex"] [data-component="sidebar-rail"] {
+  background: var(--v2-background-bg-deep);
+  border-right: 1px solid var(--v2-border-border-muted);
+}
+
+:root[data-theme="codex"] [data-component="sidebar-nav-mobile"] {
+  background: var(--v2-background-bg-base);
+  border-right-color: var(--v2-border-border-muted);
+}
+
+:root[data-theme="codex"] [data-component="home-session-search-panel"] {
+  border: 1px solid var(--v2-border-border-muted);
+}

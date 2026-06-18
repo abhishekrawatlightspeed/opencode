@@ -21,8 +21,12 @@ import { base64Encode } from "@opencode-ai/core/util/encode"
 import { decode64 } from "@/utils/base64"
 import { ResizeHandle } from "@opencode-ai/ui/resize-handle"
 import { Button } from "@opencode-ai/ui/button"
+import { Icon } from "@opencode-ai/ui/icon"
 import { IconButton } from "@opencode-ai/ui/icon-button"
 import { Tooltip } from "@opencode-ai/ui/tooltip"
+import { Icon as IconV2 } from "@opencode-ai/ui/v2/icon"
+import { IconButtonV2 } from "@opencode-ai/ui/v2/icon-button-v2"
+import { TooltipV2 } from "@opencode-ai/ui/v2/tooltip-v2"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Dialog } from "@opencode-ai/ui/dialog"
 import { getFilename } from "@opencode-ai/core/util/path"
@@ -69,6 +73,7 @@ import { useDirectoryPicker } from "@/components/directory-picker"
 import { ServerConnection, useServer } from "@/context/server"
 import { useLanguage, type Locale } from "@/context/language"
 import { pathKey } from "@/utils/path-key"
+import { sessionTitle } from "@/utils/session-title"
 import {
   displayName,
   effectiveWorkspaceOrder,
@@ -91,6 +96,14 @@ import {
 } from "./layout/sidebar-workspace"
 import { ProjectDragOverlay, SortableProject, type ProjectSidebarContext } from "./layout/sidebar-project"
 import { SidebarContent } from "./layout/sidebar-shell"
+
+const CODEX_PROJECT_NAV_WIDTH = 292
+const CODEX_NAV_SECTION_LABEL = "text-[12px] leading-4 text-v2-text-text-faint [font-weight:530]"
+const CODEX_NAV_ROW =
+  "relative flex min-w-0 items-center rounded-md border border-transparent text-left outline-none transition-colors focus-visible:border-v2-border-border-focus"
+const CODEX_NAV_SESSION_ROW = `${CODEX_NAV_ROW} h-9 gap-2 px-2 text-v2-text-text-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base data-[active]:bg-v2-background-bg-layer-02 data-[active]:text-v2-text-text-base`
+const CODEX_NAV_PROJECT_ROW = `${CODEX_NAV_ROW} min-h-11 gap-2.5 px-2 py-1.5 text-v2-text-text-muted hover:bg-v2-background-bg-layer-01 hover:text-v2-text-text-base data-[active]:bg-v2-background-bg-layer-01 data-[active]:text-v2-text-text-base data-[active]:border-v2-border-border-base`
+const CODEX_NAV_UTILITY_ROW = `${CODEX_NAV_ROW} h-8 gap-2 px-2 text-[13px] text-v2-text-text-muted hover:bg-v2-background-bg-layer-01 hover:text-v2-text-text-base`
 
 export default function Layout(props: ParentProps) {
   const serverSDK = useServerSDK()
@@ -2353,6 +2366,238 @@ export default function Layout(props: ParentProps) {
       }
     />
   )
+  const showCodexProjectNav = createMemo(() => newDesign() && layout.route().type !== "home")
+  const codexCurrentProject = createMemo<LocalProject | undefined>(() => {
+    const active = currentProject()
+    if (active) return active
+    const directory = currentDir()
+    if (!directory) return
+    return { worktree: projectRoot(directory), expanded: true }
+  })
+  const codexProjects = createMemo(() => {
+    const list = projects()
+    const active = codexCurrentProject()
+    if (!active) return list
+    if (list.some((project) => pathKey(project.worktree) === pathKey(active.worktree))) return list
+    return [active, ...list]
+  })
+  const codexSidebarSessions = createMemo(() => currentSessions().slice(0, 6))
+  const compactDirectory = (directory: string) => {
+    const home = serverSync().data.path.home
+    if (!home) return directory
+    if (directory === home) return "~"
+    if (directory.startsWith(`${home}/`)) return `~${directory.slice(home.length)}`
+    return directory
+  }
+  const formatCompactAge = (time: number | undefined) => {
+    if (!time) return ""
+    const elapsed = Math.max(0, sortNow() - time)
+    const minute = 60 * 1000
+    const hour = 60 * minute
+    const day = 24 * hour
+    const week = 7 * day
+    const year = 365 * day
+    if (elapsed < minute) return "now"
+    if (elapsed < hour) return `${Math.floor(elapsed / minute)}m`
+    if (elapsed < day) return `${Math.floor(elapsed / hour)}h`
+    if (elapsed < week) return `${Math.floor(elapsed / day)}d`
+    if (elapsed < year) return `${Math.floor(elapsed / week)}w`
+    return `${Math.floor(elapsed / year)}y`
+  }
+  const startNewCodexThread = (project?: LocalProject) => {
+    const directory = project?.worktree ?? codexCurrentProject()?.worktree
+    if (!directory) {
+      chooseProject()
+      return
+    }
+    navigateWithSidebarReset(`/${base64Encode(directory)}/session`)
+  }
+
+  const CodexSidebarSectionHeader = (props: {
+    label: string
+    actionLabel?: string
+    action?: () => void
+    actionIcon?: "edit" | "folder-add-left"
+  }) => (
+    <div class="flex h-8 min-w-0 items-center justify-between gap-2 px-1">
+      <div class={CODEX_NAV_SECTION_LABEL}>{props.label}</div>
+      <Show when={props.action}>
+        {(action) => (
+          <TooltipV2 value={props.actionLabel ?? ""} placement="bottom">
+            <IconButtonV2
+              variant="ghost-muted"
+              size="small"
+              class="shrink-0"
+              icon={<IconV2 name={props.actionIcon ?? "plus"} />}
+              onClick={action()}
+              aria-label={props.actionLabel}
+            />
+          </TooltipV2>
+        )}
+      </Show>
+    </div>
+  )
+
+  const CodexThreadRow = (row: { session: Session }) => {
+    const title = createMemo(() => sessionTitle(row.session.title) || row.session.id)
+    const active = createMemo(() => params.id === row.session.id)
+    const unseen = createMemo(() => notification.session.unseenCount(row.session.id) > 0)
+    const age = createMemo(() => formatCompactAge(row.session.time.updated ?? row.session.time.created))
+    return (
+      <button
+        type="button"
+        class={CODEX_NAV_SESSION_ROW}
+        data-active={active() ? "" : undefined}
+        onMouseEnter={() => prefetchSession(row.session, "low")}
+        onFocus={() => prefetchSession(row.session, "high")}
+        onClick={() => navigateToSession(row.session)}
+      >
+        <span class="flex size-5 shrink-0 items-center justify-center">
+          <span
+            classList={{
+              "size-1.5 rounded-full": true,
+              "bg-v2-background-bg-accent": active() || unseen(),
+              "bg-v2-border-border-base": !active() && !unseen(),
+            }}
+          />
+        </span>
+        <span class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-4 [font-weight:520]">
+          {title()}
+        </span>
+        <span class="shrink-0 text-[12px] leading-4 text-v2-text-text-faint">{age()}</span>
+      </button>
+    )
+  }
+
+  const CodexProjectRow = (row: { project: LocalProject }) => {
+    const selected = createMemo(() => pathKey(codexCurrentProject()?.worktree ?? "") === pathKey(row.project.worktree))
+    const unread = createMemo(() =>
+      workspaceIds(row.project).reduce((total, directory) => total + notification.project.unseenCount(directory), 0),
+    )
+    const path = createMemo(() => compactDirectory(row.project.worktree))
+    return (
+      <button
+        type="button"
+        data-component="codex-project-row"
+        class={CODEX_NAV_PROJECT_ROW}
+        data-active={selected() ? "" : undefined}
+        aria-current={selected() ? "page" : undefined}
+        onMouseEnter={() => serverSync().child(row.project.worktree, { bootstrap: false })}
+        onFocus={() => serverSync().child(row.project.worktree, { bootstrap: false })}
+        onClick={() => void navigateToProject(row.project.worktree)}
+      >
+        <Show when={selected()}>
+          <span
+            aria-hidden="true"
+            class="absolute left-0 top-1/2 h-6 w-0.5 -translate-y-1/2 rounded-full bg-v2-text-text-base"
+          />
+        </Show>
+        <span class="relative flex size-6 shrink-0 items-center justify-center rounded-md bg-v2-background-bg-layer-02 text-v2-icon-icon-muted shadow-[inset_0_0_0_0.5px_var(--v2-border-border-muted)]">
+          <Icon name="folder" size="small" />
+          <Show when={unread() > 0}>
+            <span
+              aria-hidden="true"
+              class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-v2-background-bg-accent"
+            />
+          </Show>
+        </span>
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-4 text-v2-text-text-base [font-weight:530]">
+            {displayName(row.project)}
+          </span>
+          <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-4 text-v2-text-text-faint [font-weight:440]">
+            {path()}
+          </span>
+        </span>
+      </button>
+    )
+  }
+
+  const CodexProjectNavigation = () => (
+    <aside
+      data-component="codex-project-navigation"
+      class="hidden h-full min-h-0 shrink-0 flex-col border-r border-v2-border-border-muted bg-v2-background-bg-deep px-3 pb-4 pt-3 xl:flex"
+      style={{ width: `${CODEX_PROJECT_NAV_WIDTH}px` }}
+      aria-label={language.t("sidebar.nav.projectsAndSessions")}
+    >
+      <div class="flex min-h-0 flex-1 flex-col gap-2">
+        <section class="flex min-w-0 flex-col gap-1">
+          <CodexSidebarSectionHeader
+            label={language.t("sidebar.threads")}
+            actionLabel={language.t("command.session.new")}
+            action={() => startNewCodexThread()}
+            actionIcon="edit"
+          />
+          <Show when={codexCurrentProject()}>
+            {(project) => (
+              <Show
+                when={codexSidebarSessions().length > 0}
+                fallback={
+                  <button
+                    type="button"
+                    class={`${CODEX_NAV_SESSION_ROW} h-10`}
+                    onClick={() => startNewCodexThread(project())}
+                  >
+                    <span class="flex size-5 shrink-0 items-center justify-center text-v2-icon-icon-muted">
+                      <IconV2 name="edit" />
+                    </span>
+                    <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] text-v2-text-text-base [font-weight:530]">
+                      {language.t("command.session.new")}
+                    </span>
+                  </button>
+                }
+              >
+                <For each={codexSidebarSessions()}>{(session) => <CodexThreadRow session={session} />}</For>
+              </Show>
+            )}
+          </Show>
+        </section>
+
+        <section class="mt-3 flex min-h-0 min-w-0 flex-1 flex-col gap-1">
+          <CodexSidebarSectionHeader
+            label={language.t("home.projects")}
+            actionLabel={language.t("command.project.open")}
+            action={chooseProject}
+            actionIcon="folder-add-left"
+          />
+          <div class="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <Show
+                when={codexProjects().length > 0}
+                fallback={
+                  <button type="button" class={`${CODEX_NAV_PROJECT_ROW} min-h-10`} onClick={chooseProject}>
+                    <span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-v2-background-bg-layer-02 text-v2-icon-icon-muted">
+                      <Icon name="folder" size="small" />
+                    </span>
+                    <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] text-v2-text-text-base [font-weight:530]">
+                      {language.t("command.project.open")}
+                    </span>
+                  </button>
+                }
+              >
+                <For each={codexProjects()}>{(project) => <CodexProjectRow project={project} />}</For>
+              </Show>
+            </div>
+          </div>
+        </section>
+
+        <div class="mt-auto flex min-w-0 flex-col gap-1 border-t border-v2-border-border-muted pt-3">
+          <button type="button" class={CODEX_NAV_UTILITY_ROW} onClick={openSettings}>
+            <IconV2 name="settings-gear" class="shrink-0 text-v2-icon-icon-muted" />
+            <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{language.t("sidebar.settings")}</span>
+          </button>
+          <button
+            type="button"
+            class={CODEX_NAV_UTILITY_ROW}
+            onClick={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+          >
+            <IconV2 name="help" class="shrink-0 text-v2-icon-icon-muted" />
+            <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{language.t("sidebar.help")}</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  )
 
   return (
     <Show
@@ -2361,11 +2606,16 @@ export default function Layout(props: ParentProps) {
         <div class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text">
           {autoselecting() ?? ""}
           <Titlebar update={titlebarUpdate} />
-          <main class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-strict">
-            <Show when={!autoselecting.loading} fallback={<div class="size-full" />}>
-              {props.children}
+          <div class="flex flex-1 min-h-0 min-w-0 overflow-hidden">
+            <Show when={showCodexProjectNav()}>
+              <CodexProjectNavigation />
             </Show>
-          </main>
+            <main class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-strict">
+              <Show when={!autoselecting.loading} fallback={<div class="size-full" />}>
+                {props.children}
+              </Show>
+            </main>
+          </div>
           {import.meta.env.DEV && import.meta.env.VITE_DISABLE_DEBUG_BAR !== "1" && <DebugBar />}
           <HelpButton />
           <ToastRegion v2={newDesign()} />
